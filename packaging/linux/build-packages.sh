@@ -19,7 +19,7 @@ done
 
 # .deb and .rpm via fpm (the Arch package is built from dist/root by packaging/linux/PKGBUILD)
 if command -v fpm >/dev/null; then
-  for format in deb rpm; do
+  for format in rpm; do
     fpm -s dir -t "$format" -n anarlog-netrix -v "$version" --iteration 1 -a native \
       --license MIT --maintainer "Netrix <noreply@example.invalid>" \
       --url "https://github.com/fastrepl/anarlog" \

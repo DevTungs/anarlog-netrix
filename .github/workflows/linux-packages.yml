@@ -52,7 +52,7 @@ jobs:
           ANARLOG_BUILD_NUMBER: ${{ github.run_number }}
         run: cargo build --release
 
-      - name: Package (.deb, .rpm, Arch .pkg.tar.zst)
+      - name: Package (.rpm, Arch .pkg.tar.zst)
         run: |
           version="${GITHUB_REF_NAME#v}"
           [ "${GITHUB_REF_TYPE}" = "tag" ] || version="0.0.0+${GITHUB_SHA::7}"
@@ -70,7 +70,6 @@ jobs:
         with:
           name: deb-rpm
           path: |
-            dist/*.deb
             dist/*.rpm
 
   arch:
@@ -111,6 +110,5 @@ jobs:
           target_commitish: ${{ github.sha }}
           prerelease: ${{ github.ref_type != 'tag' }}
           files: |
-            out/*.deb
             out/*.rpm
             out/*.pkg.tar.zst

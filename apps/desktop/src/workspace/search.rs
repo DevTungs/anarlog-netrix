@@ -3,7 +3,7 @@ use std::sync::Arc;
 use desktop_runtime::SessionId;
 
 use super::navigation::Route;
-use crate::product::navigation::{PAGES, Page, former_labels, opens_workspace};
+use crate::product::navigation::{PAGES, Page, former_labels, opens_workspace, removed};
 
 pub const MAX_RECENT: usize = 10;
 const MAX_RECENT_DISPLAY: usize = 5;
@@ -256,6 +256,7 @@ pub fn rows_for_locale(
         .iter()
         .copied()
         .chain([SETTINGS])
+        .filter(|page| !removed(*page))
         .filter(|page| {
             if empty {
                 page.id == SETTINGS.id || opens_workspace(*page)

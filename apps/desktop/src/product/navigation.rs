@@ -518,11 +518,17 @@ impl AiPage {
     }
 }
 
+/// local patch: account, plan/billing, team and referral pages are removed from the UI.
+pub fn removed(page: Page) -> bool {
+    matches!(page.id, "profile" | "plan" | "team" | "referrals")
+}
+
 pub fn in_sidebar(page: Page) -> bool {
-    !matches!(
-        page.id,
-        "changelog" | "referrals" | "insights" | "imports" | "crm" | "automations"
-    )
+    !removed(page)
+        && !matches!(
+            page.id,
+            "changelog" | "referrals" | "insights" | "imports" | "crm" | "automations"
+        )
 }
 
 pub fn former_labels(page: Page) -> &'static [&'static str] {

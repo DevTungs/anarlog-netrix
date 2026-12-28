@@ -2364,6 +2364,10 @@ impl ApplicationView {
     }
 
     fn open_onboarding_if_needed(&mut self, cx: &mut Context<Self>) {
+        // local patch: the first-run setup screen is skipped
+        if true {
+            return;
+        }
         let runtime = self.runtime.clone();
         let window = self.window;
         cx.spawn(async move |this, cx| {
