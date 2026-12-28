@@ -58,6 +58,10 @@ async fn do_transcribe_file(
         &DeepgramLanguageStrategy,
         &DeepgramKeywordStrategy,
     );
+    let (url, cloudflare) = match cloudflare_run_url(&url) {
+        Some(url) => (url, true),
+        None => (url, false),
+    };
 
     let mut request = client
         .post(url)
@@ -67,13 +71,20 @@ async fn do_transcribe_file(
         .body(audio_body);
     let api_key = api_key.trim();
     if !api_key.is_empty() {
-        request = request.header("Authorization", format!("Token {}", api_key));
+        let scheme = if cloudflare { "Bearer" } else { "Token" };
+        request = request.header("Authorization", format!("{scheme} {api_key}"));
     }
     let response = request.send().await?;
 
     let status = response.status();
     if status.is_success() {
-        let legacy: DeepgramBatchResponse = response.json().await?;
+        let legacy: DeepgramBatchResponse = if cloudflare {
+            // Workers AI wraps the Deepgram payload as {"result": {...}}.
+            let envelope: CloudflareEnvelope = response.json().await?;
+            envelope.result
+        } else {
+            response.json().await?
+        };
         Ok(convert_response(legacy))
     } else {
         Err(Error::UnexpectedStatus {
@@ -84,7 +95,47 @@ async fn do_transcribe_file(
 }
 
 #[derive(Debug, Deserialize)]
+struct CloudflareEnvelope {
+    result: DeepgramBatchResponse,
+}
+
+/// Workers AI serves Deepgram models at `/accounts/<id>/ai/run/@cf/deepgram/<model>`, not `/listen`.
+/// Returns that URL (model moved from the query into the path) when `url` points at api.cloudflare.com.
+fn cloudflare_run_url(url: &url::Url) -> Option<url::Url> {
+    if url.host_str() != Some("api.cloudflare.com") {
+        return None;
+    }
+    let path = url.path();
+    let prefix = &path[..path.find("/ai").map(|i| i + 3)?];
+    let model = url
+        .query_pairs()
+        .find(|(k, _)| k == "model")
+        .map(|(_, v)| v.into_owned())
+        .filter(|m| !m.is_empty())
+        .unwrap_or_else(|| "nova-3".to_string());
+    let model = if model.starts_with("@cf/") {
+        model
+    } else {
+        format!("@cf/deepgram/{model}")
+    };
+
+    let mut out = url.clone();
+    out.set_path(&format!("{prefix}/run/{model}"));
+    let rest: Vec<(String, String)> = url
+        .query_pairs()
+        .filter(|(k, _)| k != "model")
+        .map(|(k, v)| (k.into_owned(), v.into_owned()))
+        .collect();
+    out.set_query(None);
+    if !rest.is_empty() {
+        out.query_pairs_mut().extend_pairs(rest);
+    }
+    Some(out)
+}
+
+#[derive(Debug, Deserialize)]
 struct DeepgramBatchResponse {
+    #[serde(default)]
     metadata: serde_json::Value,
     results: DeepgramBatchResults,
 }
@@ -291,5 +342,35 @@ mod tests {
             assert!(!query.contains("detect_language=true"));
             assert!(!query.contains("language=multi"));
         }
+    }
+}
+
+#[cfg(test)]
+mod cloudflare_tests {
+    use super::cloudflare_run_url;
+
+    fn run(input: &str) -> Option<String> {
+        cloudflare_run_url(&input.parse().unwrap()).map(|u| u.to_string())
+    }
+
+    #[test]
+    fn rewrites_cloudflare_listen_to_run() {
+        let base = "https://api.cloudflare.com/client/v4/accounts/abc";
+        for tail in ["/ai/listen", "/ai/run/listen", "/ai/v1/listen"] {
+            assert_eq!(
+                run(&format!("{base}{tail}?model=nova-3&punctuate=true")).as_deref(),
+                Some(&*format!("{base}/ai/run/@cf/deepgram/nova-3?punctuate=true")),
+                "{tail}"
+            );
+        }
+        assert_eq!(
+            run(&format!("{base}/ai/listen?model=%40cf%2Fdeepgram%2Fnova-3")).as_deref(),
+            Some(&*format!("{base}/ai/run/@cf/deepgram/nova-3"))
+        );
+    }
+
+    #[test]
+    fn leaves_other_hosts_alone() {
+        assert_eq!(run("https://api.deepgram.com/v1/listen?model=nova-3"), None);
     }
 }
