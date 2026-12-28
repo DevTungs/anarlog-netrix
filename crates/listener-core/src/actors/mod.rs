@@ -1,3 +1,4 @@
+pub mod hq_audio;
 pub mod listener;
 pub mod recorder;
 pub mod root;

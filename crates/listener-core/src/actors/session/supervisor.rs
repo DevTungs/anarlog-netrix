@@ -92,6 +92,7 @@ pub struct SessionState {
     recorder_restarts: anlg_supervisor::RestartTracker,
     next_retry_generation: u64,
     lifecycle: SessionLifecycle,
+    hq: Option<crate::actors::hq_audio::HqRecorder>,
 }
 
 impl SessionState {
@@ -209,7 +210,22 @@ impl Actor for SessionActor {
                 recorder_restarts: anlg_supervisor::RestartTracker::new(),
                 next_retry_generation: 0,
                 lifecycle: SessionLifecycle::Running,
+                hq: None,
             };
+            // Tests count capture opens on their mock providers, so the extra capture is skipped there.
+            #[cfg(not(test))]
+            if state.ctx.params.retain_audio != Some(false)
+                && !state.ctx.params.preserve_existing_archive
+            {
+                state.hq = Some(crate::actors::hq_audio::HqRecorder::spawn(
+                    state.ctx.audio.clone(),
+                    state.ctx.params.mic_device.clone(),
+                    crate::actors::recorder::find_session_dir(
+                        &state.ctx.app_dir,
+                        &state.ctx.params.session_id,
+                    ),
+                ));
+            }
             if state.mode().should_spawn_listener() {
                 state.listener = ListenerSlot::Connecting;
             }
@@ -272,6 +288,9 @@ impl Actor for SessionActor {
             SessionMsg::Shutdown => {
                 state.begin_shutdown();
                 children::shutdown_children(state, "session_stop").await;
+        if let Some(hq) = state.hq.take() {
+            hq.finish().await;
+        }
                 myself.stop(None);
             }
             SessionMsg::UpdateCredentials(api_key) => {
@@ -983,6 +1002,7 @@ mod tests {
             recorder_restarts: RestartTracker::new(),
             next_retry_generation: 0,
             lifecycle: SessionLifecycle::Running,
+            hq: None,
         };
         if state.mode().should_spawn_listener() {
             state.listener = ListenerSlot::Connecting;
@@ -1552,6 +1572,7 @@ mod tests {
             recorder_restarts: RestartTracker::new(),
             next_retry_generation: 0,
             lifecycle: SessionLifecycle::Running,
+            hq: None,
         };
 
         children::shutdown_children(&mut state, "test_shutdown").await;

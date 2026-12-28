@@ -399,6 +399,7 @@ impl Actor for SourceActor {
             match msg {
                 SourceMsg::SetMicMute(muted) => {
                     st.mic_muted.store(muted, Ordering::Relaxed);
+                    super::hq_audio::MIC_MUTED.store(muted, Ordering::Relaxed);
                 }
                 SourceMsg::GetMicMute(reply) => {
                     if !reply.is_closed() {
