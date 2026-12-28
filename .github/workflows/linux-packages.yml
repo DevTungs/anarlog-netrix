@@ -11,8 +11,12 @@ permissions:
 jobs:
   build:
     # glibc 2.39+ is required by the app
+    # shortcut: private repo on a personal account only gets 2 vCPU/7 GB; larger runners need an org plan (public repos get 4 vCPU/16 GB)
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 180
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_RELEASE_DEBUG: 0
     steps:
       - uses: actions/checkout@v7
 
