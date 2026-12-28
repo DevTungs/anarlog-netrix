@@ -30,13 +30,15 @@ impl RealtimeSttAdapter for DeepgramAdapter {
     }
 
     fn build_ws_url(&self, api_base: &str, params: &ListenParams, channels: u8) -> url::Url {
-        build_listen_ws_url(
+        let url = build_listen_ws_url(
             api_base,
             params,
             channels,
             &DeepgramLanguageStrategy,
             &DeepgramKeywordStrategy,
-        )
+        );
+        // Workers AI serves Deepgram models under /ai/run/@cf/deepgram/<model>, not /listen.
+        super::batch::cloudflare_run_url(&url).unwrap_or(url)
     }
 
     fn build_auth_header(&self, api_key: Option<&str>) -> Option<(&'static str, String)> {

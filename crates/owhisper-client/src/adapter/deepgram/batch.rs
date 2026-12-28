@@ -101,7 +101,7 @@ struct CloudflareEnvelope {
 
 /// Workers AI serves Deepgram models at `/accounts/<id>/ai/run/@cf/deepgram/<model>`, not `/listen`.
 /// Returns that URL (model moved from the query into the path) when `url` points at api.cloudflare.com.
-fn cloudflare_run_url(url: &url::Url) -> Option<url::Url> {
+pub(super) fn cloudflare_run_url(url: &url::Url) -> Option<url::Url> {
     if url.host_str() != Some("api.cloudflare.com") {
         return None;
     }
@@ -371,6 +371,14 @@ mod cloudflare_tests {
         assert_eq!(
             run(&format!("{base}/ai/listen?model=%40cf%2Fdeepgram%2Fnova-3")).as_deref(),
             Some(&*format!("{base}/ai/run/@cf/deepgram/nova-3"))
+        );
+    }
+
+    #[test]
+    fn keeps_the_websocket_scheme() {
+        assert_eq!(
+            run("wss://api.cloudflare.com/client/v4/accounts/abc/ai/listen?model=nova-3&sample_rate=16000").as_deref(),
+            Some("wss://api.cloudflare.com/client/v4/accounts/abc/ai/run/@cf/deepgram/nova-3?sample_rate=16000")
         );
     }
 

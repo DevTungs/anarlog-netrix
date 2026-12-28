@@ -139,7 +139,13 @@ impl<A: RealtimeSttAdapter> ListenClientBuilder<A> {
                 request = request.with_header("Authorization", format!("Bearer {}", api_key));
             }
         } else {
-            if let Some((header_name, header_value)) = adapter.build_auth_header(api_key) {
+            if let Some((header_name, mut header_value)) = adapter.build_auth_header(api_key) {
+                // Workers AI rejects the Deepgram "Token" scheme; it wants Bearer.
+                if url.host_str() == Some("api.cloudflare.com")
+                    && let Some(token) = header_value.strip_prefix("Token ")
+                {
+                    header_value = format!("Bearer {token}");
+                }
                 request = request.with_header(header_name, header_value);
             }
             for (name, value) in adapter.extra_headers() {
