@@ -3,7 +3,7 @@
 # usage: packaging/linux/build-packages.sh <version>   (run from the repository root)
 set -euo pipefail
 version="${1:?version, e.g. 2.0.22}"
-binary=apps/desktop/target/release/desktop-gpui
+binary=${BINARY:-apps/desktop/target/release/desktop-gpui}
 [ -x "$binary" ] || { echo "missing $binary: run cargo build --release in apps/desktop" >&2; exit 1; }
 
 root="$PWD/dist/root"
