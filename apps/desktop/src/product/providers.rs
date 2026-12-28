@@ -624,8 +624,9 @@ pub(super) fn provider_logo(info: &ProviderInfo, size: f32, colors: &Theme) -> g
 
 fn catalog(kind: ProviderKind) -> &'static [ProviderInfo] {
     match kind {
-        ProviderKind::Stt => provider_catalog::STT,
-        ProviderKind::Llm => provider_catalog::LLM,
+        // local patch: index 0 is the hosted "anarlog" provider (cloud/Pro models), hidden here
+        ProviderKind::Stt => &provider_catalog::STT[1..],
+        ProviderKind::Llm => &provider_catalog::LLM[1..],
     }
 }
 
