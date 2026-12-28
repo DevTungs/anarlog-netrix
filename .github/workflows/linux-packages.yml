@@ -94,7 +94,6 @@ jobs:
           path: dist/*.pkg.tar.zst
 
   release:
-    if: github.ref_type == 'tag'
     needs: [build, arch]
     runs-on: ubuntu-24.04
     steps:
@@ -104,6 +103,10 @@ jobs:
           merge-multiple: true
       - uses: softprops/action-gh-release@v2
         with:
+          # manual runs publish a rolling build-N release; tag pushes keep their own tag
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('build-{0}', github.run_number) }}
+          target_commitish: ${{ github.sha }}
+          prerelease: ${{ github.ref_type != 'tag' }}
           files: |
             out/*.deb
             out/*.rpm
