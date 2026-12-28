@@ -16,6 +16,8 @@ jobs:
     timeout-minutes: 180
     env:
       CARGO_INCREMENTAL: 0
+      SCCACHE_GHA_ENABLED: "true"
+      RUSTC_WRAPPER: sccache
       CARGO_PROFILE_RELEASE_DEBUG: 0
     steps:
       - uses: actions/checkout@v7
@@ -40,6 +42,10 @@ jobs:
             'exec /usr/bin/glslc "$@"' > "$HOME/vk-wrap/bin/glslc"
           chmod +x "$HOME/vk-wrap/bin/glslc"
           echo "VULKAN_SDK=$HOME/vk-wrap" >> "$GITHUB_ENV"
+
+      # rust-cache skips the workspace's own crates (cargo's mtime check always misses on a fresh
+      # checkout); sccache keys on content, so unchanged crates are not recompiled
+      - uses: mozilla-actions/sccache-action@v0.0.9
 
       - uses: Swatinem/rust-cache@v2
         with:
