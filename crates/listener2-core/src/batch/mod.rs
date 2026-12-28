@@ -367,8 +367,21 @@ pub(super) fn log_batch_failure(operation: &str, error: &str) {
     }
 }
 
+/// Daily free-tier exhaustion (Cloudflare Workers AI error 4006: 10,000 neurons/day).
+pub(crate) fn is_daily_quota_error(error: &str) -> bool {
+    let error = error.to_lowercase();
+    error.contains("daily free allocation")
+        || error.contains("neurons")
+        || error.contains("\\\"code\\\":4006")
+        || error.contains("\"code\":4006")
+}
+
 pub(super) fn format_user_friendly_error(error: &str) -> String {
     let error_lower = error.to_lowercase();
+
+    if is_daily_quota_error(error) {
+        return "Cloudflare Workers AI daily free limit (10,000 neurons) reached. It resets at 00:00 UTC; use another provider or upgrade to Workers Paid to keep transcribing.".to_string();
+    }
 
     if error_lower.contains("401") || error_lower.contains("unauthorized") {
         return "Authentication failed. Please check your API key in settings.".to_string();
@@ -565,6 +578,14 @@ mod tests {
                 expected
             );
         }
+    }
+
+    #[test]
+    fn cloudflare_daily_quota_is_explained() {
+        let error = r#"UnexpectedStatus { status: 429, body: "{\"errors\":[{\"message\":\"AiError: you have used up your daily free allocation of 10,000 neurons\",\"code\":4006}],\"success\":false}" }"#;
+        assert!(is_daily_quota_error(error));
+        assert!(format_user_friendly_error(error).starts_with("Cloudflare Workers AI daily free limit"));
+        assert!(!is_daily_quota_error("status: 429, body: slow down"));
     }
 
     #[test]

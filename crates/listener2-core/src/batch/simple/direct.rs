@@ -784,6 +784,12 @@ pub(super) fn rate_limit_retry_delay(
     attempt: u32,
 ) -> Option<Duration> {
     let body = match error {
+        // A daily quota does not clear in 15-90 s; retrying only leaves the UI loading.
+        owhisper_client::Error::UnexpectedStatus { status, body }
+            if status.as_u16() == 429 && crate::batch::is_daily_quota_error(body) =>
+        {
+            return None;
+        }
         owhisper_client::Error::UnexpectedStatus { status, body } if status.as_u16() == 429 => {
             Some(body.as_str())
         }

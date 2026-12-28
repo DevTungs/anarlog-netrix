@@ -12,6 +12,7 @@ mod meeting_schedule;
 mod note_windows;
 mod notifications;
 mod recording_reminder;
+mod release_check;
 mod release_notes;
 mod shared_notes;
 mod startup;
@@ -1631,6 +1632,7 @@ impl ApplicationView {
         })
         .detach();
         account_refresh::watch(cloud, cx);
+        release_check::watch(cx);
     }
 
     fn save_pins(&mut self, routes: Arc<[Route]>, cx: &mut Context<Self>) {
