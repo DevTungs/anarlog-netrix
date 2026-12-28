@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Build dependencies
         run: |
@@ -54,12 +54,12 @@ jobs:
       - name: Stage tree for the Arch job
         run: tar -C dist -cf root.tar root
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: staged-root
           path: root.tar
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: deb-rpm
           path: |
@@ -71,8 +71,8 @@ jobs:
     runs-on: ubuntu-24.04
     container: archlinux:base-devel
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: staged-root
       - name: makepkg (pacman -U package)
@@ -84,7 +84,7 @@ jobs:
           [ "${GITHUB_REF_TYPE}" = "tag" ] || version="0.0.0+${GITHUB_SHA::7}"
           su builder -c "cd /tmp/pkg && PKGVER='${version//-/_}' makepkg -f --nodeps"
           mkdir -p dist && cp /tmp/pkg/*.pkg.tar.zst dist/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: arch-package
           path: dist/*.pkg.tar.zst
@@ -94,7 +94,7 @@ jobs:
     needs: [build, arch]
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: out
           merge-multiple: true
