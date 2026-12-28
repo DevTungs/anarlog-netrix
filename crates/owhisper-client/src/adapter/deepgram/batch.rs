@@ -123,7 +123,8 @@ fn cloudflare_run_url(url: &url::Url) -> Option<url::Url> {
     out.set_path(&format!("{prefix}/run/{model}"));
     let rest: Vec<(String, String)> = url
         .query_pairs()
-        .filter(|(k, _)| k != "model")
+        // Workers AI rejects keyterm prompting for Nova-3 (error 8007).
+        .filter(|(k, _)| !matches!(k.as_ref(), "model" | "keyterm" | "keywords"))
         .map(|(k, v)| (k.into_owned(), v.into_owned()))
         .collect();
     out.set_query(None);
@@ -363,6 +364,10 @@ mod cloudflare_tests {
                 "{tail}"
             );
         }
+        assert_eq!(
+            run(&format!("{base}/ai/listen?model=nova-3&keyterm=Netrix&keyterm=PIX&diarize=true")).as_deref(),
+            Some(&*format!("{base}/ai/run/@cf/deepgram/nova-3?diarize=true"))
+        );
         assert_eq!(
             run(&format!("{base}/ai/listen?model=%40cf%2Fdeepgram%2Fnova-3")).as_deref(),
             Some(&*format!("{base}/ai/run/@cf/deepgram/nova-3"))
