@@ -1,0 +1,22 @@
+# Arch package built from the staged tree in dist/root (see build-packages.sh).
+# usage: PKGVER=1.2.3 makepkg -f   (from a directory that contains root/)
+pkgname=anarlog-netrix
+pkgver=${PKGVER:-0.0.0}
+pkgrel=1
+pkgdesc="Anarlog fork: local-first AI meeting notepad (Vulkan Whisper, Netrix theme)"
+arch=('x86_64')
+url="https://github.com/fastrepl/anarlog"
+license=('MIT')
+depends=('libayatana-appindicator' 'gtk3' 'libpipewire' 'libpulse' 'alsa-lib' 'openssl'
+         'gcc-libs' 'libxkbcommon' 'libxkbcommon-x11' 'wayland' 'libx11' 'libxcb'
+         'fontconfig' 'freetype2' 'ca-certificates' 'desktop-file-utils' 'xdg-utils'
+         'hicolor-icon-theme' 'vulkan-icd-loader' 'ffmpeg')
+optdepends=('vulkan-driver: GPU transcription (Whisper via Vulkan)')
+provides=('anarlog')
+conflicts=('anarlog' 'anarlog-bin')
+replaces=('anarlog-bin')
+options=('!strip' '!debug')
+
+package() {
+  cp -a "$startdir/root/." "$pkgdir/"
+}

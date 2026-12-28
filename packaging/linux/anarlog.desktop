@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Anarlog
+Comment=AI notepad for meetings
+Exec=/usr/bin/anarlog %u
+Icon=anarlog
+StartupWMClass=anarlog
+Terminal=false
+Categories=Utility;Office;AudioVideo;
+MimeType=x-scheme-handler/anarlog;

@@ -1,0 +1,106 @@
+name: linux-packages
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write # attach the packages to the GitHub release
+
+jobs:
+  build:
+    # glibc 2.39+ is required by the app
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake clang pkg-config glslc libvulkan-dev \
+            libgtk-3-dev libayatana-appindicator3-dev libpipewire-0.3-dev libpulse-dev \
+            libasound2-dev libssl-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
+            libx11-dev libxcb1-dev libfontconfig-dev libfreetype-dev \
+            librsvg2-bin ruby ruby-dev rpm libarchive-tools zstd
+          sudo gem install --no-document fpm
+
+      # spirv-opt in newer shaderc rejects ggml's RTE shaders, so build them without -O
+      - name: glslc wrapper
+        run: |
+          mkdir -p "$HOME/vk-wrap/bin"
+          printf '%s\n' '#!/bin/sh' \
+            'for a in "$@"; do shift; [ "$a" = "-O" ] || set -- "$@" "$a"; done' \
+            'exec /usr/bin/glslc "$@"' > "$HOME/vk-wrap/bin/glslc"
+          chmod +x "$HOME/vk-wrap/bin/glslc"
+          echo "VULKAN_SDK=$HOME/vk-wrap" >> "$GITHUB_ENV"
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop
+
+      - name: Build
+        working-directory: apps/desktop
+        run: cargo build --release --locked
+
+      - name: Package (.deb, .rpm, Arch .pkg.tar.zst)
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          [ "${GITHUB_REF_TYPE}" = "tag" ] || version="0.0.0+${GITHUB_SHA::7}"
+          packaging/linux/build-packages.sh "$version"
+
+      - name: Stage tree for the Arch job
+        run: tar -C dist -cf root.tar root
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: staged-root
+          path: root.tar
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deb-rpm
+          path: |
+            dist/*.deb
+            dist/*.rpm
+
+  arch:
+    needs: build
+    runs-on: ubuntu-24.04
+    container: archlinux:base-devel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: staged-root
+      - name: makepkg (pacman -U package)
+        run: |
+          mkdir -p /tmp/pkg && tar -C /tmp/pkg -xf root.tar
+          cp packaging/linux/PKGBUILD /tmp/pkg/
+          useradd -m builder && chown -R builder /tmp/pkg
+          version="${GITHUB_REF_NAME#v}"
+          [ "${GITHUB_REF_TYPE}" = "tag" ] || version="0.0.0+${GITHUB_SHA::7}"
+          su builder -c "cd /tmp/pkg && PKGVER='${version//-/_}' makepkg -f --nodeps"
+          mkdir -p dist && cp /tmp/pkg/*.pkg.tar.zst dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arch-package
+          path: dist/*.pkg.tar.zst
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [build, arch]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            out/*.deb
+            out/*.rpm
+            out/*.pkg.tar.zst
