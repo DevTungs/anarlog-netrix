@@ -7,6 +7,7 @@ slug=DevTungs/anarlog-netrix
 src=$HOME/.cache/anarlog/src
 target=$HOME/.cache/anarlog/target
 cd "$repo"
+PATH="$PATH:$(ls -d $HOME/.local/share/gem/ruby/*/bin 2>/dev/null | tr "\n" ":")" # where `gem install --user-install fpm` puts fpm
 
 git diff --quiet && git diff --cached --quiet || { echo "commit your changes first" >&2; exit 1; }
 git push -q origin main
